@@ -412,10 +412,9 @@ const indexHTML = `<!DOCTYPE html>
         if (!line) {
           line = lwChart.addLineSeries({
             color: COLORS[s.exchange] || '#94a3b8',
-            lineWidth: 2,
+            lineWidth: 1,
             priceLineVisible: false,
-            lastValueVisible: true,
-            title: s.name || s.exchange,
+            lastValueVisible: false,
             crosshairMarkerVisible: true,
             crosshairMarkerRadius: 4
           });

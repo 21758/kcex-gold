@@ -84,18 +84,12 @@ func (s *Store) QueryHistory(ctx context.Context, interval string, exchanges []s
 	retentionStart := now.Add(-retentionDays * 24 * time.Hour)
 	toMs := now.UnixMilli()
 
-	var fromMs int64
+	fromMs, err := s.historyFromMs(ctx, exchanges, retentionStart, toMs)
+	if err != nil {
+		return HistoryResult{}, err
+	}
+
 	if isAll {
-		fromMs, err = s.minRecordedAt(ctx, exchanges)
-		if err != nil {
-			return HistoryResult{}, err
-		}
-		if fromMs == 0 {
-			fromMs = toMs
-		}
-		if fromMs < retentionStart.UnixMilli() {
-			fromMs = retentionStart.UnixMilli()
-		}
 		span := toMs - fromMs
 		if span <= 0 {
 			bucketMs = 1000
@@ -104,16 +98,6 @@ func (s *Store) QueryHistory(ctx context.Context, interval string, exchanges []s
 			if bucketMs < 1000 {
 				bucketMs = 1000
 			}
-		}
-	} else {
-		windowMs := bucketMs * defaultMaxPoints
-		maxWindow := int64(retentionDays * 24 * time.Hour / time.Millisecond)
-		if windowMs > maxWindow {
-			windowMs = maxWindow
-		}
-		fromMs = toMs - windowMs
-		if fromMs < retentionStart.UnixMilli() {
-			fromMs = retentionStart.UnixMilli()
 		}
 	}
 
@@ -140,6 +124,23 @@ func (s *Store) QueryHistory(ctx context.Context, interval string, exchanges []s
 		})
 	}
 	return result, nil
+}
+
+// historyFromMs returns the same start time for every interval: earliest tick
+// in the selected exchanges (within retention), so only bucket size differs.
+func (s *Store) historyFromMs(ctx context.Context, exchanges []string, retentionStart time.Time, toMs int64) (int64, error) {
+	fromMs, err := s.minRecordedAt(ctx, exchanges)
+	if err != nil {
+		return 0, err
+	}
+	if fromMs == 0 {
+		fromMs = toMs
+	}
+	retentionMs := retentionStart.UnixMilli()
+	if fromMs < retentionMs {
+		fromMs = retentionMs
+	}
+	return fromMs, nil
 }
 
 func (s *Store) minRecordedAt(ctx context.Context, exchanges []string) (int64, error) {
@@ -177,7 +178,7 @@ WITH bucketed AS (
     AND recorded_at >= ?
     AND recorded_at <= ?
 )
-SELECT bucket_ms, price, recorded_at
+SELECT bucket_ms, price
 FROM bucketed
 WHERE rn = 1
 ORDER BY bucket_ms ASC`,
@@ -191,12 +192,11 @@ ORDER BY bucket_ms ASC`,
 	for rows.Next() {
 		var bucketMsVal int64
 		var price float64
-		var recordedAt int64
-		if err := rows.Scan(&bucketMsVal, &price, &recordedAt); err != nil {
+		if err := rows.Scan(&bucketMsVal, &price); err != nil {
 			return nil, err
 		}
 		points = append(points, HistoryPoint{
-			T:     time.UnixMilli(recordedAt).UTC(),
+			T:     time.UnixMilli(bucketMsVal).UTC(),
 			Price: price,
 		})
 	}

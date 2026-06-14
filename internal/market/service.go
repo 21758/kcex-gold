@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -15,18 +16,20 @@ type Service struct {
 	urls        URLs
 	symbols     Symbols
 	minInterval time.Duration
+	recorder    TickSink
 
 	mu    sync.RWMutex
 	cache AllQuotes
 }
 
-func NewService(httpProxy string, urls URLs, symbols Symbols, minInterval time.Duration) *Service {
+func NewService(httpProxy string, urls URLs, symbols Symbols, minInterval time.Duration, recorder TickSink) *Service {
 	quotes := make([]Quote, 4)
 	return &Service{
 		client:      NewHTTPClient(httpProxy),
 		urls:        urls,
 		symbols:     symbols,
 		minInterval: minInterval,
+		recorder:    recorder,
 		cache: AllQuotes{
 			PollMode: "continuous",
 			Quotes:   quotes,
@@ -76,6 +79,12 @@ func (s *Service) pollLoop(ctx context.Context, f fetcher) {
 		s.cache.Quotes[f.idx] = q
 		s.cache.UpdatedAt = time.Now()
 		s.mu.Unlock()
+
+		if s.recorder != nil && q.Error == "" && q.Price != "" {
+			if price, err := strconv.ParseFloat(q.Price, 64); err == nil {
+				s.recorder.EnqueueTick(q.Exchange, q.Symbol, price, q.UpdatedAt)
+			}
+		}
 
 		wait := backoff
 		if q.Error != "" {

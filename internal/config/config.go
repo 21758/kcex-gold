@@ -8,8 +8,6 @@ import (
 )
 
 type Config struct {
-	APIKey         string
-	APISecret      string
 	BaseURL        string
 	BinanceBaseURL string
 	GateBaseURL    string
@@ -21,12 +19,12 @@ type Config struct {
 	OKXSymbol      string
 	HTTPProxy      string
 	PollIntervalMs int
+	DBPath         string
+	ArchiveDir     string
 }
 
 func Load() (Config, error) {
 	cfg := Config{
-		APIKey:         os.Getenv("MEXC_API_KEY"),
-		APISecret:      os.Getenv("MEXC_API_SECRET"),
 		BaseURL:        envOrDefault("MEXC_BASE_URL", "https://api.mexc.com"),
 		BinanceBaseURL: envOrDefault("BINANCE_BASE_URL", "https://api.binance.com"),
 		GateBaseURL:    envOrDefault("GATE_BASE_URL", "https://api.gateio.ws"),
@@ -38,6 +36,8 @@ func Load() (Config, error) {
 		OKXSymbol:      envOrDefault("OKX_SYMBOL", "PAXG-USDT"),
 		HTTPProxy:      resolveHTTPProxy(),
 		PollIntervalMs: envIntOrDefault("POLL_INTERVAL_MS", 0),
+		DBPath:         envOrDefault("DB_PATH", "./prices.db"),
+		ArchiveDir:     envOrDefault("ARCHIVE_DIR", "./archive"),
 	}
 	if cfg.BaseURL == "" {
 		return cfg, fmt.Errorf("MEXC_BASE_URL must not be empty")

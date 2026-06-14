@@ -3,16 +3,19 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"mecx/internal/market"
+	"mecx/internal/store"
 )
 
 type Handler struct {
 	market *market.Service
+	store  *store.Store
 }
 
-func NewHandler(svc *market.Service) *Handler {
-	return &Handler{market: svc}
+func NewHandler(svc *market.Service, st *store.Store) *Handler {
+	return &Handler{market: svc, store: st}
 }
 
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
@@ -33,9 +36,37 @@ func (h *Handler) GetPrices(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, PricesResponse{AllQuotes: quotes})
 }
 
-func (h *Handler) GetPrice(w http.ResponseWriter, r *http.Request) {
-	h.GetPrices(w, r)
+func (h *Handler) GetHistory(w http.ResponseWriter, r *http.Request) {
+	if h.store == nil {
+		writeError(w, http.StatusServiceUnavailable, errStoreDisabled)
+		return
+	}
+	interval := r.URL.Query().Get("interval")
+	if interval == "" {
+		interval = "1m"
+	}
+	var exchanges []string
+	if raw := r.URL.Query().Get("exchanges"); raw != "" {
+		for _, part := range strings.Split(raw, ",") {
+			part = strings.TrimSpace(strings.ToLower(part))
+			if part != "" {
+				exchanges = append(exchanges, part)
+			}
+		}
+	}
+	result, err := h.store.QueryHistory(r.Context(), interval, exchanges)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }
+
+var errStoreDisabled = &simpleError{msg: "history store not available"}
+
+type simpleError struct{ msg string }
+
+func (e *simpleError) Error() string { return e.msg }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")

@@ -1,2 +1,5 @@
 .env
 bin/
+prices.db
+prices.db-*
+archive/

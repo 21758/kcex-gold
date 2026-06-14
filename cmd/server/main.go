@@ -10,6 +10,7 @@ import (
 	"mecx/internal/api"
 	"mecx/internal/config"
 	"mecx/internal/market"
+	"mecx/internal/store"
 )
 
 func main() {
@@ -17,6 +18,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("load config: %v", err)
 	}
+
+	st, err := store.Open(cfg.DBPath, cfg.ArchiveDir)
+	if err != nil {
+		log.Fatalf("open store: %v", err)
+	}
+	defer st.Close()
+	log.Printf("sqlite store: %s (archive: %s)", cfg.DBPath, st.ArchivePath())
 
 	minInterval := time.Duration(cfg.PollIntervalMs) * time.Millisecond
 	svc := market.NewService(cfg.HTTPProxy, market.URLs{
@@ -29,13 +37,13 @@ func main() {
 		Binance: cfg.BinanceSymbol,
 		Gate:    cfg.GateSymbol,
 		OKX:     cfg.OKXSymbol,
-	}, minInterval)
+	}, minInterval, st)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	svc.Start(ctx)
 
-	handler := api.NewHandler(svc)
+	handler := api.NewHandler(svc, st)
 	server := api.NewServer(handler)
 
 	log.Printf("server listening on %s", cfg.ServerAddr)

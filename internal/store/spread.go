@@ -60,7 +60,7 @@ func (s *Store) QuerySpreadHistory(ctx context.Context, interval string) (Spread
 		}
 	}
 
-	fromMs = capHistoryFrom(fromMs, toMs, bucketMs)
+	fromMs = capSpreadHistoryFrom(fromMs, toMs, bucketMs)
 
 	kcex, err := s.queryOHLCSeries(ctx, "kcex", fromMs, toMs, bucketMs)
 	if err != nil {
@@ -82,6 +82,25 @@ func (s *Store) QuerySpreadHistory(ctx context.Context, interval string) (Spread
 		Points:   points,
 		Candles:  candles,
 	}, nil
+}
+
+func capSpreadHistoryFrom(fromMs, toMs, bucketMs int64) int64 {
+	if bucketMs > 0 {
+		byPoints := toMs - bucketMs*int64(defaultMaxPoints)
+		if byPoints > fromMs {
+			fromMs = byPoints
+		}
+		bbFrom := toMs - bucketMs*int64(spreadBBMinBuckets)
+		if bbFrom < fromMs {
+			fromMs = bbFrom
+		}
+	}
+	maxSpanMs := int64(spreadHistoryMaxSpan / time.Millisecond)
+	minFrom := toMs - maxSpanMs
+	if minFrom > fromMs {
+		fromMs = minFrom
+	}
+	return fromMs
 }
 
 func mergeSpread(left, right map[int64]ohlcBucket) ([]HistoryPoint, []SpreadCandle) {

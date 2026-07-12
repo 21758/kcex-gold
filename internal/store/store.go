@@ -16,8 +16,10 @@ const (
 	latestArchive      = "latest.json.gz"
 	defaultMaxPoints   = 1000
 	minRecordInterval  = time.Second
-	maxHistorySpan     = 10 * time.Minute
-	maxHistoryRawTicks = 8000
+	maxHistorySpan       = 10 * time.Minute
+	spreadHistoryMaxSpan = 30 * time.Minute
+	spreadBBMinBuckets   = 25
+	maxHistoryRawTicks   = 8000
 )
 
 type Store struct {

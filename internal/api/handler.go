@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"mecx/internal/market"
@@ -77,6 +78,77 @@ func (h *Handler) GetSpreadHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, result)
+}
+
+func (h *Handler) RunBacktest(w http.ResponseWriter, r *http.Request) {
+	if h.store == nil {
+		writeError(w, http.StatusServiceUnavailable, errStoreDisabled)
+		return
+	}
+	params := parseBacktestParams(r)
+	result, err := h.store.RunSpreadBacktest(r.Context(), params)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func parseBacktestParams(r *http.Request) store.BacktestParams {
+	q := r.URL.Query()
+	d := store.DefaultBacktestParams()
+	return store.BacktestParams{
+		Interval:               q.Get("interval"),
+		Lookback:               q.Get("lookback"),
+		BBPeriod:               intOrDefault(q.Get("bbPeriod"), d.BBPeriod),
+		BBMult:                 floatOrDefault(q.Get("bbMult"), d.BBMult),
+		EntryZLong:             floatOrDefault(q.Get("entryZLong"), d.EntryZLong),
+		EntryZShort:            floatOrDefault(q.Get("entryZShort"), d.EntryZShort),
+		ExitZ:                  floatOrDefault(q.Get("exitZ"), d.ExitZ),
+		StopZ:                  floatOrDefault(q.Get("stopZ"), d.StopZ),
+		Direction:              strOrDefault(q.Get("direction"), d.Direction),
+		PositionOZ:             floatOrDefault(q.Get("positionOz"), d.PositionOZ),
+		CooldownMinutes:        intOrDefault(q.Get("cooldownMin"), d.CooldownMinutes),
+		MaxHoldBuckets:         intOrDefault(q.Get("maxHoldBuckets"), d.MaxHoldBuckets),
+		KcexSpreadRTUSD:        floatOrDefault(q.Get("kcexSpreadRt"), d.KcexSpreadRTUSD),
+		Mt5SpreadRTUSD:         floatOrDefault(q.Get("mt5SpreadRt"), d.Mt5SpreadRTUSD),
+		KcexFuturesTakerPct:    floatOrDefault(q.Get("kcexFuturesTakerPct"), d.KcexFuturesTakerPct),
+		Mt5CommissionPerLotUSD: floatOrDefault(q.Get("mt5Commission"), d.Mt5CommissionPerLotUSD),
+		SlippageUSD:            floatOrDefault(q.Get("slippage"), d.SlippageUSD),
+		SwapLongPerNightUSD:    floatOrDefault(q.Get("swapLong"), d.SwapLongPerNightUSD),
+		SwapShortPerNightUSD:   floatOrDefault(q.Get("swapShort"), d.SwapShortPerNightUSD),
+		MinNetProfitUSD:        floatOrDefault(q.Get("minNetProfit"), d.MinNetProfitUSD),
+		ExitSpreadUSD:          floatOrDefault(q.Get("exitSpreadUsd"), d.ExitSpreadUSD),
+	}
+}
+
+func intOrDefault(s string, def int) int {
+	if s == "" {
+		return def
+	}
+	v, err := strconv.Atoi(s)
+	if err != nil {
+		return def
+	}
+	return v
+}
+
+func floatOrDefault(s string, def float64) float64 {
+	if s == "" {
+		return def
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return def
+	}
+	return v
+}
+
+func strOrDefault(s, def string) string {
+	if strings.TrimSpace(s) == "" {
+		return def
+	}
+	return strings.TrimSpace(s)
 }
 
 

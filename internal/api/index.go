@@ -186,6 +186,65 @@ const indexHTML = `<!DOCTYPE html>
       color: #e2e8f0;
     }
     .bb-toggle input { accent-color: #94a3b8; cursor: pointer; }
+    .backtest-panel { border-top: 3px solid #a78bfa; }
+    .bt-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 10px 14px;
+      margin-bottom: 14px;
+    }
+    .bt-grid label {
+      font-size: 12px;
+      color: #94a3b8;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .bt-grid input, .bt-grid select {
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 13px;
+    }
+    .bt-run {
+      background: #4c1d95;
+      color: #f3e8ff;
+      border: 1px solid #7c3aed;
+      border-radius: 8px;
+      padding: 8px 20px;
+      font-size: 14px;
+      cursor: pointer;
+      margin: 8px auto;
+      display: block;
+    }
+    .bt-run:hover { background: #5b21b6; }
+    .bt-run:disabled { opacity: 0.5; cursor: not-allowed; }
+    .bt-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin: 12px 0;
+    }
+    .bt-summary .tag.positive { color: #4ade80; border-color: #166534; }
+    .bt-summary .tag.negative { color: #f87171; border-color: #991b1b; }
+    .bt-table-wrap { overflow-x: auto; max-height: 280px; overflow-y: auto; }
+    .bt-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .bt-table th, .bt-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #334155;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .bt-table th { color: #94a3b8; font-weight: 600; position: sticky; top: 0; background: #1e293b; }
+    .bt-table td:first-child, .bt-table th:first-child { text-align: left; }
+    .bt-section-title { font-size: 13px; color: #cbd5e1; margin: 12px 0 8px; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -290,6 +349,48 @@ const indexHTML = `<!DOCTYPE html>
       </div>
     </div>
     <div class="chart-meta" id="spread-meta">加载价差数据...</div>
+  </div>
+
+  <h2>价差策略回测</h2>
+  <div class="chart-panel backtest-panel">
+    <div class="bt-section-title">数据与布林带</div>
+    <div class="bt-grid">
+      <label>回看窗口<select id="bt-lookback"><option value="1h">1 小时</option><option value="6h">6 小时</option><option value="24h" selected>24 小时</option><option value="7d">7 天</option><option value="all">全部</option></select></label>
+      <label>桶间隔<select id="bt-interval"><option value="1s" selected>1 秒</option><option value="5s">5 秒</option><option value="10s">10 秒</option><option value="1m">1 分钟</option><option value="5m">5 分钟</option></select></label>
+      <label>BB 周期<input type="number" id="bt-bbPeriod" value="20" min="5" max="200"></label>
+      <label>BB 倍数<input type="number" id="bt-bbMult" value="2" min="0.5" max="5" step="0.1"></label>
+    </div>
+    <div class="bt-section-title">信号阈值</div>
+    <div class="bt-grid">
+      <label>做多入场 z≤<input type="number" id="bt-entryZLong" value="3.5" min="0.5" max="10" step="0.1"></label>
+      <label>做空入场 z≥<input type="number" id="bt-entryZShort" value="6" min="0" max="15" step="0.1"></label>
+      <label>出场 |z|<input type="number" id="bt-exitZ" value="0.3" min="0" max="3" step="0.1"></label>
+      <label>止损 z<input type="number" id="bt-stopZ" value="5" min="1" max="15" step="0.1"></label>
+      <label>方向<select id="bt-direction"><option value="long" selected>仅做多价差</option><option value="short">仅做空价差</option><option value="both">双向</option></select></label>
+      <label>仓位(盎司)<input type="number" id="bt-positionOz" value="1" min="0.01" max="1000" step="0.01"></label>
+      <label>冷却(分钟)<input type="number" id="bt-cooldownMin" value="10" min="0" max="1440"></label>
+      <label>最小净利($)<input type="number" id="bt-minNetProfit" value="0" min="0" max="100" step="0.01"></label>
+    </div>
+    <div class="bt-section-title">成本 (USD / 盎司)</div>
+    <div class="bt-grid">
+      <label>KCEX 点差往返<input type="number" id="bt-kcexSpreadRt" value="0.01" min="0" max="10" step="0.01"></label>
+      <label>MT5 点差往返<input type="number" id="bt-mt5SpreadRt" value="0.26" min="0" max="50" step="0.01"></label>
+      <label>滑点缓冲<input type="number" id="bt-slippage" value="0.05" min="0" max="10" step="0.01"></label>
+      <label>合约 Taker %<input type="number" id="bt-kcexFuturesTakerPct" value="0.01" min="0" max="1" step="0.001"></label>
+      <label>MT5 佣金/手/边<input type="number" id="bt-mt5Commission" value="0" min="0" max="20" step="0.1"></label>
+      <label>Swap 多/夜<input type="number" id="bt-swapLong" value="0.005" min="0" max="10" step="0.001"></label>
+      <label>Swap 空/夜<input type="number" id="bt-swapShort" value="0" min="0" max="10" step="0.001"></label>
+    </div>
+    <button type="button" class="bt-run" id="bt-run">运行回测</button>
+    <div class="bt-summary" id="bt-summary">点击「运行回测」使用历史价差数据模拟交易</div>
+    <div class="bt-table-wrap" id="bt-table-wrap" style="display:none">
+      <table class="bt-table">
+        <thead><tr>
+          <th>方向</th><th>入场</th><th>出场</th><th>入场z</th><th>毛利</th><th>成本</th><th>净利</th><th>原因</th>
+        </tr></thead>
+        <tbody id="bt-trades"></tbody>
+      </table>
+    </div>
   </div>
 
   <script>
@@ -980,8 +1081,13 @@ const indexHTML = `<!DOCTYPE html>
         const rangeTag = vals.length
           ? '<span class="tag">价差 ' + fmtSpread(Math.min(...vals)) + ' ~ ' + fmtSpread(Math.max(...vals)) + '</span>'
           : '';
+        const bbData = spreadValuesForBB();
+        const bbReady = bbData.length >= BB_PERIOD;
+        const bbBandCount = bbReady ? bbData.length - BB_PERIOD + 1 : 0;
         const bbTag = spreadBbEnabled
-          ? '<span class="tag">布林带 ' + BB_PERIOD + '/' + BB_MULT + 'σ</span>'
+          ? (bbReady
+            ? '<span class="tag">布林带 ' + BB_PERIOD + '/' + BB_MULT + 'σ · ' + bbBandCount + ' 段</span>'
+            : '<span class="tag" style="opacity:0.7">布林带待就绪 (' + bbData.length + '/' + BB_PERIOD + ')</span>')
           : '';
         meta.innerHTML =
           '<span class="tag">' + (data.label || 'KCEX − MT5') + '</span>' +
@@ -1015,6 +1121,92 @@ const indexHTML = `<!DOCTYPE html>
         lwSpreadChart.timeScale().scrollToRealTime();
       }
     });
+
+    function btVal(id) { return document.getElementById(id).value; }
+
+    function fmtUsd(v) {
+      if (v == null || isNaN(v)) return '--';
+      const n = Number(v);
+      return (n >= 0 ? '+' : '') + n.toFixed(2);
+    }
+
+    async function runBacktest() {
+      const btn = document.getElementById('bt-run');
+      const summary = document.getElementById('bt-summary');
+      const tableWrap = document.getElementById('bt-table-wrap');
+      const tbody = document.getElementById('bt-trades');
+      btn.disabled = true;
+      summary.innerHTML = '<span class="tag">回测运行中...</span>';
+      const t0 = performance.now();
+      try {
+        const qs = new URLSearchParams({
+          lookback: btVal('bt-lookback'),
+          interval: btVal('bt-interval'),
+          bbPeriod: btVal('bt-bbPeriod'),
+          bbMult: btVal('bt-bbMult'),
+          entryZLong: btVal('bt-entryZLong'),
+          entryZShort: btVal('bt-entryZShort'),
+          exitZ: btVal('bt-exitZ'),
+          stopZ: btVal('bt-stopZ'),
+          direction: btVal('bt-direction'),
+          positionOz: btVal('bt-positionOz'),
+          cooldownMin: btVal('bt-cooldownMin'),
+          minNetProfit: btVal('bt-minNetProfit'),
+          kcexSpreadRt: btVal('bt-kcexSpreadRt'),
+          mt5SpreadRt: btVal('bt-mt5SpreadRt'),
+          slippage: btVal('bt-slippage'),
+          kcexFuturesTakerPct: btVal('bt-kcexFuturesTakerPct'),
+          mt5Commission: btVal('bt-mt5Commission'),
+          swapLong: btVal('bt-swapLong'),
+          swapShort: btVal('bt-swapShort')
+        });
+        const res = await fetch('/api/v1/backtest?' + qs.toString(), { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || ('HTTP ' + res.status));
+
+        const s = data.summary || {};
+        const netClass = (s.totalNetUsd || 0) >= 0 ? 'positive' : 'negative';
+        const uiMs = Math.round(performance.now() - t0);
+        summary.innerHTML =
+          '<span class="tag">' + data.points + ' 点 · ' + fmtTime(data.from) + ' ~ ' + fmtTime(data.to) + '</span>' +
+          '<span class="tag">交易 ' + (s.totalTrades || 0) + ' 笔</span>' +
+          '<span class="tag">胜率 ' + (s.winRate != null ? s.winRate.toFixed(1) : '0') + '%</span>' +
+          '<span class="tag ' + netClass + '">总净利 ' + fmtUsd(s.totalNetUsd) + ' USD</span>' +
+          '<span class="tag">均笔 ' + fmtUsd(s.avgNetUsd) + '</span>' +
+          '<span class="tag">做多成本 ' + (data.costLongRtUsd != null ? data.costLongRtUsd.toFixed(2) : '--') + '/oz</span>' +
+          '<span class="tag">做空成本 ' + (data.costShortRtUsd != null ? data.costShortRtUsd.toFixed(2) : '--') + '/oz</span>' +
+          (s.spreadMin != null ? '<span class="tag">价差 ' + fmtSpread(s.spreadMin) + ' ~ ' + fmtSpread(s.spreadMax) + ' · σ ' + s.spreadStd.toFixed(3) + '</span>' : '') +
+          '<span class="tag">跳过(冷却) ' + (s.skippedCooldown || 0) + '</span>' +
+          '<span class="tag">响应 ' + uiMs + 'ms</span>';
+
+        const trades = data.trades || [];
+        if (trades.length === 0) {
+          tableWrap.style.display = 'none';
+          summary.innerHTML += '<span class="tag">无成交 — 尝试降低入场 z 或扩大回看窗口</span>';
+        } else {
+          tableWrap.style.display = 'block';
+          tbody.innerHTML = trades.map(t => {
+            const nc = t.netUsd >= 0 ? 'positive' : 'negative';
+            return '<tr>' +
+              '<td>' + (t.side === 'long_spread' ? '多价差' : '空价差') + '</td>' +
+              '<td>' + fmtTime(t.entryTime) + '<br>' + fmtSpread(t.entrySpread) + '</td>' +
+              '<td>' + fmtTime(t.exitTime) + '<br>' + fmtSpread(t.exitSpread) + '</td>' +
+              '<td>' + (t.entryZ != null ? t.entryZ.toFixed(2) : '--') + '</td>' +
+              '<td>' + fmtUsd(t.grossUsd) + '</td>' +
+              '<td>' + (t.costUsd != null ? t.costUsd.toFixed(2) : '--') + '</td>' +
+              '<td class="' + nc + '">' + fmtUsd(t.netUsd) + '</td>' +
+              '<td>' + (t.exitReason || '') + '</td></tr>';
+          }).join('');
+        }
+      } catch (err) {
+        summary.innerHTML = '<span class="error">回测失败: ' + err.message + '</span>';
+        tableWrap.style.display = 'none';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById('bt-run').addEventListener('click', runBacktest);
 
     buildChart();
     buildSpreadChart();

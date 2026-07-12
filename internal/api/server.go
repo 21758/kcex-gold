@@ -10,5 +10,6 @@ func NewServer(handler *Handler) http.Handler {
 	mux.HandleFunc("GET /api/v1/prices", handler.GetPrices)
 	mux.HandleFunc("GET /api/v1/history", handler.GetHistory)
 	mux.HandleFunc("GET /api/v1/spread", handler.GetSpreadHistory)
+	mux.HandleFunc("GET /api/v1/backtest", handler.RunBacktest)
 	return mux
 }

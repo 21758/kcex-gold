@@ -103,6 +103,8 @@ func (s *Store) QueryHistory(ctx context.Context, interval string, exchanges []s
 		}
 	}
 
+	fromMs = capHistoryFrom(fromMs, toMs, bucketMs)
+
 	result := HistoryResult{
 		Interval: interval,
 		BucketMs: bucketMs,
@@ -145,6 +147,21 @@ func (s *Store) historyFromMs(ctx context.Context, exchanges []string, retention
 	return fromMs, nil
 }
 
+func capHistoryFrom(fromMs, toMs, bucketMs int64) int64 {
+	if bucketMs > 0 {
+		byPoints := toMs - bucketMs*int64(defaultMaxPoints)
+		if byPoints > fromMs {
+			fromMs = byPoints
+		}
+	}
+	maxSpanMs := int64(maxHistorySpan / time.Millisecond)
+	minFrom := toMs - maxSpanMs
+	if minFrom > fromMs {
+		fromMs = minFrom
+	}
+	return fromMs
+}
+
 func (s *Store) minRecordedAt(ctx context.Context, exchanges []string) (int64, error) {
 	placeholders := make([]string, len(exchanges))
 	args := make([]any, len(exchanges))
@@ -166,25 +183,31 @@ func (s *Store) minRecordedAt(ctx context.Context, exchanges []string) (int64, e
 
 func (s *Store) querySeries(ctx context.Context, exchange string, fromMs, toMs, bucketMs int64) ([]HistoryPoint, error) {
 	rows, err := s.db.QueryContext(ctx, `
-WITH bucketed AS (
-  SELECT
-    (recorded_at / ?) * ? AS bucket_ms,
-    price,
-    recorded_at,
-    ROW_NUMBER() OVER (
-      PARTITION BY (recorded_at / ?) * ?
-      ORDER BY recorded_at DESC
-    ) AS rn
+WITH recent AS (
+  SELECT recorded_at, price
   FROM price_ticks
   WHERE exchange = ?
     AND recorded_at >= ?
     AND recorded_at <= ?
+  ORDER BY recorded_at DESC
+  LIMIT ?
+),
+bucketed AS (
+  SELECT
+    (recorded_at / ?) * ? AS bucket_ms,
+    price,
+    ROW_NUMBER() OVER (
+      PARTITION BY (recorded_at / ?) * ?
+      ORDER BY recorded_at DESC
+    ) AS rn
+  FROM recent
 )
 SELECT bucket_ms, price
 FROM bucketed
 WHERE rn = 1
 ORDER BY bucket_ms ASC`,
-		bucketMs, bucketMs, bucketMs, bucketMs, exchange, fromMs, toMs)
+		exchange, fromMs, toMs, maxHistoryRawTicks,
+		bucketMs, bucketMs, bucketMs, bucketMs)
 	if err != nil {
 		return nil, err
 	}

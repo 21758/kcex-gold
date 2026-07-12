@@ -244,6 +244,23 @@ const indexHTML = `<!DOCTYPE html>
   <script>
     const COLORS = { mexc: '#38bdf8', binance: '#f0b90b', gate: '#17e6a0', okx: '#e2e8f0', kcex: '#c084fc', mt5: '#f97316' };
 
+    const BUCKET_SEC = {
+      '1s': 1, '5s': 5, '10s': 10, '20s': 20, '30s': 30,
+      '1m': 60, '3m': 180, '5m': 300, '10m': 600, '15m': 900,
+      '30m': 1800, '1h': 3600, '3h': 10800, '24h': 86400, 'all': 60
+    };
+
+    function currentBucketSec() {
+      const interval = document.getElementById('interval').value;
+      return BUCKET_SEC[interval] || 60;
+    }
+
+    function currentBucketTime() {
+      const bucketSec = currentBucketSec();
+      const nowSec = Math.floor(Date.now() / 1000);
+      return Math.floor(nowSec / bucketSec) * bucketSec;
+    }
+
     function fmtTime(v) {
       if (!v) return '--';
       const d = new Date(v);
@@ -309,11 +326,32 @@ const indexHTML = `<!DOCTYPE html>
         const data = await res.json();
         if (!res.ok || data.error) throw new Error(data.error || ('HTTP ' + res.status));
         (data.quotes || []).forEach(renderQuote);
+        updateChartFromQuotes(data.quotes || []);
         const uiMs = Math.round(performance.now() - t0);
         footer.innerHTML = '页面刷新: 每 1 秒 · 后台: ' + (data.pollMode || 'continuous') +
           ' · 快照 ' + fmtTime(data.updatedAt) + ' · 接口响应 ' + uiMs + 'ms';
       } catch (err) {
         footer.innerHTML = '<span class="error">获取失败: ' + err.message + '</span>';
+      }
+    }
+
+    function updateChartFromQuotes(quotes) {
+      if (!lwChart) return;
+      const bucketTime = currentBucketTime();
+      let touched = false;
+      (quotes || []).forEach(q => {
+        if (!q.exchange || q.error || !q.price) return;
+        const line = seriesMap[q.exchange];
+        if (!line) return;
+        const value = Number(q.price);
+        if (isNaN(value)) return;
+        line.update({ time: bucketTime, value: value });
+        touched = true;
+      });
+      if (touched && followLive) {
+        rangeSyncing = true;
+        lwChart.timeScale().scrollToRealTime();
+        rangeSyncing = false;
       }
     }
 
@@ -327,6 +365,7 @@ const indexHTML = `<!DOCTYPE html>
     let lastFetchKey = '';
     let maxBarCount = 0;
     let rangeSyncing = false;
+    let historyInFlight = false;
 
     function updateViewHint() {
       const hint = document.getElementById('chart-hint');
@@ -473,6 +512,7 @@ const indexHTML = `<!DOCTYPE html>
     }
 
     async function loadHistory() {
+      if (historyInFlight) return;
       const meta = document.getElementById('chart-meta');
       const interval = document.getElementById('interval').value;
       const exchanges = selectedExchanges();
@@ -481,6 +521,7 @@ const indexHTML = `<!DOCTYPE html>
         removeAllSeries();
         return;
       }
+      historyInFlight = true;
       const t0 = performance.now();
       try {
         const url = '/api/v1/history?interval=' + encodeURIComponent(interval) +
@@ -500,9 +541,11 @@ const indexHTML = `<!DOCTYPE html>
         syncSeries(data.series || []);
 
         rangeSyncing = true;
-        if (rangeSettingsChanged || followLive) {
+        if (rangeSettingsChanged) {
           followLive = true;
           lwChart.timeScale().fitContent();
+          lwChart.timeScale().scrollToRealTime();
+        } else if (followLive) {
           lwChart.timeScale().scrollToRealTime();
         } else if (logicalBefore) {
           lwChart.timeScale().setVisibleLogicalRange(logicalBefore);
@@ -525,6 +568,8 @@ const indexHTML = `<!DOCTYPE html>
           '<span class="tag">响应 ' + uiMs + 'ms</span>';
       } catch (err) {
         meta.innerHTML = '<span class="error">历史数据失败: ' + err.message + '</span>';
+      } finally {
+        historyInFlight = false;
       }
     }
 
@@ -539,7 +584,7 @@ const indexHTML = `<!DOCTYPE html>
     loadPrices();
     loadHistory();
     setInterval(loadPrices, 1000);
-    setInterval(loadHistory, 1000);
+    setInterval(loadHistory, 5000);
   </script>
 </body>
 </html>`

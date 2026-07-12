@@ -134,6 +134,58 @@ const indexHTML = `<!DOCTYPE html>
       background: #0f172a;
       border: 1px solid #334155;
     }
+    .spread-panel { border-top: 3px solid #38bdf8; }
+    .spread-label { font-size: 13px; color: #cbd5e1; font-weight: 600; }
+    .spread-live-val {
+      font-size: 20px;
+      font-weight: 700;
+      color: #38bdf8;
+      font-variant-numeric: tabular-nums;
+    }
+    .spread-live-val.positive { color: #4ade80; }
+    .spread-live-val.negative { color: #f87171; }
+    .chart-type-switch {
+      display: inline-flex;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #0f172a;
+    }
+    .chart-type-btn {
+      padding: 6px 16px;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background .15s, color .15s;
+    }
+    .chart-type-btn:hover { color: #94a3b8; }
+    .chart-type-btn.active {
+      background: #334155;
+      color: #e2e8f0;
+    }
+    .spread-chart-wrap { height: 360px; }
+    .bb-toggle {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      font-size: 13px;
+      color: #94a3b8;
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color .15s, background .15s;
+    }
+    .bb-toggle:has(input:checked) {
+      border-color: #94a3b8;
+      background: rgba(148, 163, 184, 0.1);
+      color: #e2e8f0;
+    }
+    .bb-toggle input { accent-color: #94a3b8; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -197,6 +249,49 @@ const indexHTML = `<!DOCTYPE html>
     <div class="chart-meta" id="chart-meta">加载历史数据...</div>
   </div>
 
+  <h2>价差走势</h2>
+  <div class="chart-panel spread-panel">
+    <div class="controls">
+      <label>间隔
+        <select id="spread-interval">
+          <option value="1s">1 秒</option>
+          <option value="5s">5 秒</option>
+          <option value="10s">10 秒</option>
+          <option value="20s">20 秒</option>
+          <option value="30s">30 秒</option>
+          <option value="1m" selected>1 分钟</option>
+          <option value="3m">3 分钟</option>
+          <option value="5m">5 分钟</option>
+          <option value="10m">10 分钟</option>
+          <option value="15m">15 分钟</option>
+          <option value="30m">30 分钟</option>
+          <option value="1h">1 小时</option>
+          <option value="3h">3 小时</option>
+          <option value="24h">24 小时</option>
+          <option value="all">开始到现在</option>
+        </select>
+      </label>
+      <span class="spread-label">KCEX − MT5</span>
+      <div class="chart-type-switch" id="spread-type-switch">
+        <button type="button" class="chart-type-btn active" data-spread-type="line">折线</button>
+        <button type="button" class="chart-type-btn" data-spread-type="candle">K线</button>
+      </div>
+      <label class="bb-toggle">
+        <input type="checkbox" id="spread-bb-toggle" checked> 布林带
+      </label>
+      <span class="spread-live-val" id="spread-live">--</span>
+    </div>
+    <div class="chart-wrap spread-chart-wrap" id="spread-chart-container"></div>
+    <div class="chart-toolbar">
+      <button type="button" class="chart-reset" id="spread-reset">重置视图</button>
+      <button type="button" class="chart-reset" id="spread-live-btn">回到最新</button>
+      <div class="chart-hint" id="spread-hint">
+        <span class="mode-live">● 跟随最新</span> · 滚轮缩放 · 拖拽平移 · 十字线查看价差
+      </div>
+    </div>
+    <div class="chart-meta" id="spread-meta">加载价差数据...</div>
+  </div>
+
   <script>
     const COLORS = { kcex: '#c084fc', mt5: '#f97316' };
 
@@ -206,15 +301,23 @@ const indexHTML = `<!DOCTYPE html>
       '30m': 1800, '1h': 3600, '3h': 10800, '24h': 86400, 'all': 60
     };
 
-    function currentBucketSec() {
-      const interval = document.getElementById('interval').value;
+    function bucketSecFor(selectId) {
+      const interval = document.getElementById(selectId).value;
       return BUCKET_SEC[interval] || 60;
     }
 
-    function currentBucketTime() {
-      const bucketSec = currentBucketSec();
+    function bucketTimeFor(selectId) {
+      const bucketSec = bucketSecFor(selectId);
       const nowSec = Math.floor(Date.now() / 1000);
       return Math.floor(nowSec / bucketSec) * bucketSec;
+    }
+
+    function currentBucketTime() {
+      return bucketTimeFor('interval');
+    }
+
+    function spreadBucketTime() {
+      return bucketTimeFor('spread-interval');
     }
 
     function fmtTime(v) {
@@ -257,6 +360,41 @@ const indexHTML = `<!DOCTYPE html>
       return out;
     }
 
+    function candlesToSpreadData(candles) {
+      const out = [];
+      for (const c of candles || []) {
+        const t = Math.floor(new Date(c.t).getTime() / 1000);
+        if (!t) continue;
+        out.push({
+          time: t,
+          open: Number(c.open),
+          high: Number(c.high),
+          low: Number(c.low),
+          close: Number(c.close)
+        });
+      }
+      return out;
+    }
+
+    function fmtSpread(v) {
+      if (v == null || isNaN(v)) return '--';
+      const n = Number(v);
+      const s = (n >= 0 ? '+' : '') + n.toFixed(2);
+      return s;
+    }
+
+    function setSpreadLiveDisplay(spread) {
+      const el = document.getElementById('spread-live');
+      if (!el) return;
+      if (spread == null || isNaN(spread)) {
+        el.textContent = '--';
+        el.className = 'spread-live-val';
+        return;
+      }
+      el.textContent = fmtSpread(spread);
+      el.className = 'spread-live-val' + (spread > 0 ? ' positive' : spread < 0 ? ' negative' : '');
+    }
+
     function renderQuote(q) {
       const ex = q.exchange;
       const priceEl = document.getElementById('price-' + ex);
@@ -283,6 +421,7 @@ const indexHTML = `<!DOCTYPE html>
         if (!res.ok || data.error) throw new Error(data.error || ('HTTP ' + res.status));
         (data.quotes || []).forEach(renderQuote);
         updateChartFromQuotes(data.quotes || []);
+        updateSpreadFromQuotes(data.quotes || []);
         const uiMs = Math.round(performance.now() - t0);
         footer.innerHTML = '页面刷新: 每 1 秒 · 后台: ' + (data.pollMode || 'continuous') +
           ' · 快照 ' + fmtTime(data.updatedAt) + ' · 接口响应 ' + uiMs + 'ms';
@@ -467,6 +606,12 @@ const indexHTML = `<!DOCTYPE html>
       loadHistory();
     }
 
+    function onSpreadRangeSettingChange() {
+      spreadFollowLive = true;
+      spreadLastFetchKey = '';
+      loadSpreadHistory();
+    }
+
     async function loadHistory() {
       if (historyInFlight) return;
       const meta = document.getElementById('chart-meta');
@@ -529,18 +674,357 @@ const indexHTML = `<!DOCTYPE html>
       }
     }
 
+    let lwSpreadChart = null;
+    let spreadLineSeries = null;
+    let spreadCandleSeries = null;
+    let spreadChartType = 'line';
+    let spreadCache = { points: [], candles: [] };
+    let spreadFollowLive = true;
+    let spreadLastFetchKey = '';
+    let spreadHistoryInFlight = false;
+    const BB_PERIOD = 20;
+    const BB_MULT = 2;
+    let spreadBbEnabled = true;
+    let spreadBbUpper = null;
+    let spreadBbMiddle = null;
+    let spreadBbLower = null;
+
+    function computeBollinger(data, period, mult) {
+      const upper = [];
+      const middle = [];
+      const lower = [];
+      if (!data || data.length < period) {
+        return { upper, middle, lower };
+      }
+      for (let i = period - 1; i < data.length; i++) {
+        const window = data.slice(i - period + 1, i + 1);
+        const sma = window.reduce((sum, p) => sum + p.value, 0) / period;
+        let sumSq = 0;
+        for (const p of window) sumSq += (p.value - sma) ** 2;
+        const std = Math.sqrt(sumSq / period);
+        const t = data[i].time;
+        middle.push({ time: t, value: sma });
+        upper.push({ time: t, value: sma + mult * std });
+        lower.push({ time: t, value: sma - mult * std });
+      }
+      return { upper, middle, lower };
+    }
+
+    function spreadValuesForBB(liveSpread, liveTime) {
+      let data;
+      if (spreadChartType === 'candle' && spreadCache.candles && spreadCache.candles.length) {
+        data = candlesToSpreadData(spreadCache.candles).map(c => ({ time: c.time, value: c.close }));
+      } else {
+        data = pointsToSeriesData(spreadCache.points || []);
+      }
+      if (liveSpread != null && !isNaN(liveSpread) && liveTime != null) {
+        const last = data.length > 0 ? data[data.length - 1] : null;
+        if (last && last.time === liveTime) {
+          data = data.slice();
+          data[data.length - 1] = { time: liveTime, value: liveSpread };
+        } else if (!last || liveTime > last.time) {
+          data = data.concat([{ time: liveTime, value: liveSpread }]);
+        }
+      }
+      return data;
+    }
+
+    function removeSpreadBollinger() {
+      if (spreadBbUpper && lwSpreadChart) {
+        lwSpreadChart.removeSeries(spreadBbUpper);
+        spreadBbUpper = null;
+      }
+      if (spreadBbMiddle && lwSpreadChart) {
+        lwSpreadChart.removeSeries(spreadBbMiddle);
+        spreadBbMiddle = null;
+      }
+      if (spreadBbLower && lwSpreadChart) {
+        lwSpreadChart.removeSeries(spreadBbLower);
+        spreadBbLower = null;
+      }
+    }
+
+    function ensureSpreadBollingerSeries() {
+      if (!lwSpreadChart) return;
+      if (!spreadBbUpper) {
+        spreadBbUpper = lwSpreadChart.addLineSeries({
+          color: 'rgba(148,163,184,0.55)',
+          lineWidth: 1,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false
+        });
+        spreadBbMiddle = lwSpreadChart.addLineSeries({
+          color: 'rgba(148,163,184,0.85)',
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false
+        });
+        spreadBbLower = lwSpreadChart.addLineSeries({
+          color: 'rgba(148,163,184,0.55)',
+          lineWidth: 1,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false
+        });
+      }
+    }
+
+    function syncSpreadBollinger(liveSpread, liveTime) {
+      if (!spreadBbEnabled) {
+        removeSpreadBollinger();
+        return;
+      }
+      if (!lwSpreadChart) return;
+      ensureSpreadBollingerSeries();
+      const data = spreadValuesForBB(liveSpread, liveTime);
+      const bands = computeBollinger(data, BB_PERIOD, BB_MULT);
+      spreadBbUpper.setData(bands.upper);
+      spreadBbMiddle.setData(bands.middle);
+      spreadBbLower.setData(bands.lower);
+    }
+
+    function chartBaseOptions(container, height) {
+      return {
+        width: container.clientWidth,
+        height: height || container.clientHeight,
+        layout: {
+          background: { type: 'solid', color: '#0f172a' },
+          textColor: '#94a3b8',
+          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+          attributionLogo: false
+        },
+        grid: {
+          vertLines: { color: 'rgba(51,65,85,0.6)' },
+          horzLines: { color: 'rgba(51,65,85,0.6)' }
+        },
+        crosshair: {
+          mode: LightweightCharts.CrosshairMode.Normal,
+          vertLine: { color: '#64748b', labelBackgroundColor: '#334155' },
+          horzLine: { color: '#64748b', labelBackgroundColor: '#334155' }
+        },
+        rightPriceScale: {
+          borderColor: '#334155',
+          scaleMargins: { top: 0.12, bottom: 0.08 },
+          autoScale: true
+        },
+        timeScale: {
+          borderColor: '#334155',
+          timeVisible: true,
+          secondsVisible: true,
+          rightOffset: 4,
+          fixLeftEdge: false,
+          fixRightEdge: false
+        },
+        localization: {
+          locale: 'zh-CN',
+          priceFormatter: (p) => Number(p).toFixed(2)
+        },
+        handleScroll: {
+          mouseWheel: true,
+          pressedMouseMove: true,
+          horzTouchDrag: true,
+          vertTouchDrag: false
+        },
+        handleScale: {
+          mouseWheel: true,
+          pinch: true,
+          axisPressedMouseMove: { time: true, price: true }
+        }
+      };
+    }
+
+    function removeSpreadSeries() {
+      if (spreadLineSeries && lwSpreadChart) {
+        lwSpreadChart.removeSeries(spreadLineSeries);
+        spreadLineSeries = null;
+      }
+      if (spreadCandleSeries && lwSpreadChart) {
+        lwSpreadChart.removeSeries(spreadCandleSeries);
+        spreadCandleSeries = null;
+      }
+    }
+
+    function ensureSpreadSeries() {
+      if (!lwSpreadChart) return;
+      removeSpreadBollinger();
+      removeSpreadSeries();
+      if (spreadBbEnabled) {
+        syncSpreadBollinger();
+      }
+      if (spreadChartType === 'candle') {
+        spreadCandleSeries = lwSpreadChart.addCandlestickSeries({
+          upColor: '#26a69a',
+          downColor: '#ef5350',
+          borderVisible: false,
+          wickUpColor: '#26a69a',
+          wickDownColor: '#ef5350',
+          priceLineVisible: false,
+          lastValueVisible: true
+        });
+        spreadCandleSeries.setData(candlesToSpreadData(spreadCache.candles));
+      } else {
+        spreadLineSeries = lwSpreadChart.addLineSeries({
+          color: '#38bdf8',
+          lineWidth: 2,
+          priceLineVisible: false,
+          lastValueVisible: true,
+          crosshairMarkerVisible: true,
+          crosshairMarkerRadius: 4
+        });
+        spreadLineSeries.setData(pointsToSeriesData(spreadCache.points));
+      }
+    }
+
+    function setSpreadChartType(type) {
+      spreadChartType = type;
+      document.querySelectorAll('[data-spread-type]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.spreadType === type);
+      });
+      ensureSpreadSeries();
+      if (spreadFollowLive && lwSpreadChart) {
+        lwSpreadChart.timeScale().fitContent();
+        lwSpreadChart.timeScale().scrollToRealTime();
+      }
+    }
+
+    function buildSpreadChart() {
+      const container = document.getElementById('spread-chart-container');
+      lwSpreadChart = LightweightCharts.createChart(container, chartBaseOptions(container));
+      ensureSpreadSeries();
+      const ro = new ResizeObserver(() => {
+        if (!lwSpreadChart) return;
+        lwSpreadChart.applyOptions({
+          width: container.clientWidth,
+          height: container.clientHeight
+        });
+      });
+      ro.observe(container);
+    }
+
+    function updateSpreadFromQuotes(quotes) {
+      const kcex = (quotes || []).find(q => q.exchange === 'kcex');
+      const mt5 = (quotes || []).find(q => q.exchange === 'mt5');
+      if (!kcex || !mt5 || kcex.error || mt5.error || !kcex.price || !mt5.price) return;
+      const spread = Number(kcex.price) - Number(mt5.price);
+      if (isNaN(spread)) return;
+      setSpreadLiveDisplay(spread);
+      if (!lwSpreadChart) return;
+      const bucketTime = spreadBucketTime();
+      if (spreadChartType === 'line' && spreadLineSeries) {
+        spreadLineSeries.update({ time: bucketTime, value: spread });
+      } else if (spreadChartType === 'candle' && spreadCandleSeries) {
+        spreadCandleSeries.update({
+          time: bucketTime,
+          open: spread,
+          high: spread,
+          low: spread,
+          close: spread
+        });
+      }
+      syncSpreadBollinger(spread, bucketTime);
+      if (spreadFollowLive) {
+        lwSpreadChart.timeScale().scrollToRealTime();
+      }
+    }
+
+    function fitSpreadView() {
+      if (!lwSpreadChart) return;
+      spreadFollowLive = true;
+      lwSpreadChart.timeScale().fitContent();
+      lwSpreadChart.timeScale().scrollToRealTime();
+    }
+
+    function scrollSpreadLive() {
+      if (!lwSpreadChart) return;
+      spreadFollowLive = true;
+      lwSpreadChart.timeScale().scrollToRealTime();
+    }
+
+    async function loadSpreadHistory() {
+      if (spreadHistoryInFlight) return;
+      const meta = document.getElementById('spread-meta');
+      const interval = document.getElementById('spread-interval').value;
+      spreadHistoryInFlight = true;
+      const t0 = performance.now();
+      try {
+        const url = '/api/v1/spread?interval=' + encodeURIComponent(interval);
+        const res = await fetch(url, { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || ('HTTP ' + res.status));
+
+        const fetchKey = interval;
+        const rangeSettingsChanged = fetchKey !== spreadLastFetchKey;
+        spreadLastFetchKey = fetchKey;
+
+        spreadCache = {
+          points: data.points || [],
+          candles: data.candles || []
+        };
+        ensureSpreadSeries();
+
+        if (rangeSettingsChanged || spreadFollowLive) {
+          spreadFollowLive = true;
+          lwSpreadChart.timeScale().fitContent();
+          lwSpreadChart.timeScale().scrollToRealTime();
+        }
+
+        const uiMs = Math.round(performance.now() - t0);
+        const pts = (data.points || []).length;
+        const last = pts > 0 ? data.points[pts - 1].price : null;
+        if (last != null) setSpreadLiveDisplay(last);
+        const vals = (data.points || []).map(p => p.price).filter(v => v != null && !isNaN(v));
+        const rangeTag = vals.length
+          ? '<span class="tag">价差 ' + fmtSpread(Math.min(...vals)) + ' ~ ' + fmtSpread(Math.max(...vals)) + '</span>'
+          : '';
+        const bbTag = spreadBbEnabled
+          ? '<span class="tag">布林带 ' + BB_PERIOD + '/' + BB_MULT + 'σ</span>'
+          : '';
+        meta.innerHTML =
+          '<span class="tag">' + (data.label || 'KCEX − MT5') + '</span>' +
+          '<span class="tag">间隔 ' + data.interval + '</span>' +
+          '<span class="tag">' + fmtTime(data.from) + ' ~ ' + fmtTime(data.to) + '</span>' +
+          '<span class="tag">' + pts + ' 点</span>' +
+          rangeTag + bbTag +
+          '<span class="tag">响应 ' + uiMs + 'ms</span>';
+      } catch (err) {
+        meta.innerHTML = '<span class="error">价差数据失败: ' + err.message + '</span>';
+      } finally {
+        spreadHistoryInFlight = false;
+      }
+    }
+
     document.getElementById('chart-reset').addEventListener('click', fitChartView);
     document.getElementById('chart-live').addEventListener('click', scrollToLive);
     document.getElementById('interval').addEventListener('change', onRangeSettingChange);
+    document.getElementById('spread-interval').addEventListener('change', onSpreadRangeSettingChange);
     document.querySelectorAll('.ex-toggle').forEach(el =>
       el.addEventListener('change', onRangeSettingChange));
 
+    document.querySelectorAll('[data-spread-type]').forEach(btn =>
+      btn.addEventListener('click', () => setSpreadChartType(btn.dataset.spreadType)));
+    document.getElementById('spread-reset').addEventListener('click', fitSpreadView);
+    document.getElementById('spread-live-btn').addEventListener('click', scrollSpreadLive);
+    document.getElementById('spread-bb-toggle').addEventListener('change', (e) => {
+      spreadBbEnabled = e.target.checked;
+      ensureSpreadSeries();
+      if (spreadFollowLive && lwSpreadChart) {
+        lwSpreadChart.timeScale().scrollToRealTime();
+      }
+    });
+
     buildChart();
+    buildSpreadChart();
     updateViewHint();
     loadPrices();
     loadHistory();
+    loadSpreadHistory();
     setInterval(loadPrices, 1000);
     setInterval(loadHistory, 5000);
+    setInterval(loadSpreadHistory, 5000);
   </script>
 </body>
 </html>`

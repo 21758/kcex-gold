@@ -62,6 +62,24 @@ func (h *Handler) GetHistory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
+func (h *Handler) GetSpreadHistory(w http.ResponseWriter, r *http.Request) {
+	if h.store == nil {
+		writeError(w, http.StatusServiceUnavailable, errStoreDisabled)
+		return
+	}
+	interval := r.URL.Query().Get("interval")
+	if interval == "" {
+		interval = "1m"
+	}
+	result, err := h.store.QuerySpreadHistory(r.Context(), interval)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+
 var errStoreDisabled = &simpleError{msg: "history store not available"}
 
 type simpleError struct{ msg string }

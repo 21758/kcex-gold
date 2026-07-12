@@ -5,15 +5,19 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
 )
 
 const (
-	retentionDays    = 7
-	latestArchive    = "latest.json.gz"
-	defaultMaxPoints = 1000
+	retentionDays      = 7
+	latestArchive      = "latest.json.gz"
+	defaultMaxPoints   = 1000
+	minRecordInterval  = time.Second
+	maxHistorySpan     = 10 * time.Minute
+	maxHistoryRawTicks = 8000
 )
 
 type Store struct {
@@ -21,6 +25,9 @@ type Store struct {
 	archivePath string
 	ticks       chan Tick
 	done        chan struct{}
+
+	recordMu     sync.Mutex
+	lastRecorded map[string]time.Time
 }
 
 type Tick struct {
@@ -45,14 +52,15 @@ func Open(dbPath, archiveDir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1)
-	db.SetMaxIdleConns(1)
+	db.SetMaxOpenConns(4)
+	db.SetMaxIdleConns(4)
 
 	s := &Store{
-		db:          db,
-		archivePath: filepath.Join(archiveDir, latestArchive),
-		ticks:       make(chan Tick, 10000),
-		done:        make(chan struct{}),
+		db:           db,
+		archivePath:  filepath.Join(archiveDir, latestArchive),
+		ticks:        make(chan Tick, 10000),
+		done:         make(chan struct{}),
+		lastRecorded: make(map[string]time.Time),
 	}
 	if err := s.initSchema(); err != nil {
 		_ = db.Close()
@@ -69,6 +77,14 @@ func (s *Store) Close() error {
 }
 
 func (s *Store) EnqueueTick(exchange, symbol string, price float64, at time.Time) {
+	s.recordMu.Lock()
+	if last, ok := s.lastRecorded[exchange]; ok && at.Sub(last) < minRecordInterval {
+		s.recordMu.Unlock()
+		return
+	}
+	s.lastRecorded[exchange] = at
+	s.recordMu.Unlock()
+
 	s.Record(Tick{
 		Exchange:   exchange,
 		Symbol:     symbol,

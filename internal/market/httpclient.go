@@ -2,6 +2,7 @@ package market
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -30,6 +31,7 @@ func (c *HTTPClient) Get(ctx context.Context, fullURL string) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "mecx/1.0")
 
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -64,6 +66,9 @@ type HTTPError struct {
 }
 
 func (e *HTTPError) Error() string {
+	if e.StatusCode == 429 {
+		return fmt.Sprintf("429 Too Many Requests: %s", e.Body)
+	}
 	return e.Body
 }
 

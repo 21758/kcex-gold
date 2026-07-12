@@ -27,17 +27,20 @@ func main() {
 	log.Printf("sqlite store: %s (archive: %s)", cfg.DBPath, st.ArchivePath())
 
 	minInterval := time.Duration(cfg.PollIntervalMs) * time.Millisecond
+	kcexMinInterval := time.Duration(cfg.KCEXPollIntervalMs) * time.Millisecond
 	svc := market.NewService(cfg.HTTPProxy, market.URLs{
 		MEXC:    cfg.BaseURL,
 		Binance: cfg.BinanceBaseURL,
 		Gate:    cfg.GateBaseURL,
 		OKX:     cfg.OKXBaseURL,
+		KCEX:    cfg.KCEXBaseURL,
 	}, market.Symbols{
 		MEXC:    cfg.SpotSymbol,
 		Binance: cfg.BinanceSymbol,
 		Gate:    cfg.GateSymbol,
 		OKX:     cfg.OKXSymbol,
-	}, minInterval, st)
+		KCEX:    cfg.KCEXSymbol,
+	}, minInterval, kcexMinInterval, cfg.MT5BridgeURL, cfg.MT5Symbol, st)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -47,11 +50,15 @@ func main() {
 	server := api.NewServer(handler)
 
 	log.Printf("server listening on %s", cfg.ServerAddr)
-	log.Printf("symbols: mexc=%s binance=%s gate=%s okx=%s", cfg.SpotSymbol, cfg.BinanceSymbol, cfg.GateSymbol, cfg.OKXSymbol)
+	log.Printf("symbols: mexc=%s binance=%s gate=%s okx=%s kcex=%s", cfg.SpotSymbol, cfg.BinanceSymbol, cfg.GateSymbol, cfg.OKXSymbol, cfg.KCEXSymbol)
 	if minInterval == 0 {
 		log.Printf("poll mode: continuous (max speed, per-exchange parallel loops)")
 	} else {
 		log.Printf("poll mode: continuous with min interval %v", minInterval)
+	}
+	log.Printf("kcex poll interval: %v", kcexMinInterval)
+	if cfg.MT5BridgeURL != "" {
+		log.Printf("mt5 bridge: %s symbol=%s", cfg.MT5BridgeURL, cfg.MT5Symbol)
 	}
 	if cfg.HTTPProxy != "" {
 		log.Printf("proxy: %s", cfg.HTTPProxy)

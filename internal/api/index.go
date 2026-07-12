@@ -5,7 +5,7 @@ const indexHTML = `<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PAXG 多交易所价格</title>
+  <title>PAXG · MT5 黄金价格</title>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -39,6 +39,8 @@ const indexHTML = `<!DOCTYPE html>
     .card.binance { --accent: #f0b90b; }
     .card.gate { --accent: #17e6a0; }
     .card.okx { --accent: #ffffff; }
+    .card.kcex { --accent: #c084fc; }
+    .card.mt5 { --accent: #f97316; }
     .exchange { color: #94a3b8; font-size: 14px; margin-bottom: 6px; }
     .name { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
     .symbol { font-size: 13px; color: #64748b; margin-bottom: 20px; word-break: break-all; }
@@ -91,6 +93,8 @@ const indexHTML = `<!DOCTYPE html>
     .ex-checks label.ex-binance { --accent: #f0b90b; }
     .ex-checks label.ex-gate { --accent: #17e6a0; }
     .ex-checks label.ex-okx { --accent: #e2e8f0; }
+    .ex-checks label.ex-kcex { --accent: #c084fc; }
+    .ex-checks label.ex-mt5 { --accent: #f97316; }
     .ex-checks input { accent-color: var(--accent, #38bdf8); cursor: pointer; }
     .chart-wrap { position: relative; height: 440px; width: 100%; }
     .chart-toolbar {
@@ -141,8 +145,8 @@ const indexHTML = `<!DOCTYPE html>
   </style>
 </head>
 <body>
-  <h1>PAXG 现货价格</h1>
-  <div class="subtitle">MEXC · Binance · Gate.io · OKX · 后台极限刷新 · 页面每 1 秒更新</div>
+  <h1>PAXG 现货 · MT5 现货黄金</h1>
+  <div class="subtitle">MEXC · Binance · Gate.io · OKX · KCEX · MT5 XAU/USD · 页面每 1 秒更新</div>
   <div class="grid">
     <div class="card mexc">
       <div class="exchange">Exchange</div>
@@ -176,6 +180,22 @@ const indexHTML = `<!DOCTYPE html>
       <div class="unit">USDT</div>
       <div class="meta" id="meta-okx">加载中...</div>
     </div>
+    <div class="card kcex">
+      <div class="exchange">Exchange</div>
+      <div class="name">KCEX</div>
+      <div class="symbol" id="symbol-kcex">PAXG_USDT</div>
+      <div class="price" id="price-kcex">--</div>
+      <div class="unit">USDT</div>
+      <div class="meta" id="meta-kcex">加载中...</div>
+    </div>
+    <div class="card mt5">
+      <div class="exchange">Broker</div>
+      <div class="name">MT5</div>
+      <div class="symbol" id="symbol-mt5">XAUUSDm</div>
+      <div class="price" id="price-mt5">--</div>
+      <div class="unit">USD / oz</div>
+      <div class="meta" id="meta-mt5">加载中...</div>
+    </div>
   </div>
   <div class="footer" id="footer">正在获取数据...</div>
 
@@ -206,6 +226,8 @@ const indexHTML = `<!DOCTYPE html>
         <label class="ex-binance"><input type="checkbox" class="ex-toggle" value="binance" checked> Binance</label>
         <label class="ex-gate"><input type="checkbox" class="ex-toggle" value="gate" checked> Gate.io</label>
         <label class="ex-okx"><input type="checkbox" class="ex-toggle" value="okx" checked> OKX</label>
+        <label class="ex-kcex"><input type="checkbox" class="ex-toggle" value="kcex" checked> KCEX</label>
+        <label class="ex-mt5"><input type="checkbox" class="ex-toggle" value="mt5" checked> MT5</label>
       </div>
     </div>
     <div class="chart-wrap" id="chart-container"></div>
@@ -220,7 +242,7 @@ const indexHTML = `<!DOCTYPE html>
   </div>
 
   <script>
-    const COLORS = { mexc: '#38bdf8', binance: '#f0b90b', gate: '#17e6a0', okx: '#e2e8f0' };
+    const COLORS = { mexc: '#38bdf8', binance: '#f0b90b', gate: '#17e6a0', okx: '#e2e8f0', kcex: '#c084fc', mt5: '#f97316' };
 
     function fmtTime(v) {
       if (!v) return '--';
@@ -267,6 +289,7 @@ const indexHTML = `<!DOCTYPE html>
       const priceEl = document.getElementById('price-' + ex);
       const metaEl = document.getElementById('meta-' + ex);
       const symbolEl = document.getElementById('symbol-' + ex);
+      if (!priceEl || !metaEl || !symbolEl) return;
       symbolEl.textContent = q.symbol || '--';
       if (q.error) {
         priceEl.textContent = '--';

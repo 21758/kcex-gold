@@ -23,6 +23,7 @@ type Symbols struct {
 	Binance string
 	Gate    string
 	OKX     string
+	KCEX    string
 }
 
 type URLs struct {
@@ -30,10 +31,12 @@ type URLs struct {
 	Binance string
 	Gate    string
 	OKX     string
+	KCEX    string
 }
 
 type fetcher struct {
-	idx  int
-	name string
-	fn   func() Quote
+	idx         int
+	name        string
+	fn          func() Quote
+	minInterval time.Duration
 }

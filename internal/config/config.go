@@ -12,14 +12,19 @@ type Config struct {
 	BinanceBaseURL string
 	GateBaseURL    string
 	OKXBaseURL     string
+	KCEXBaseURL    string
 	ServerAddr     string
 	SpotSymbol     string
 	BinanceSymbol  string
 	GateSymbol     string
 	OKXSymbol      string
-	HTTPProxy      string
-	PollIntervalMs int
-	DBPath         string
+	KCEXSymbol     string
+	MT5BridgeURL   string
+	MT5Symbol      string
+	HTTPProxy         string
+	PollIntervalMs    int
+	KCEXPollIntervalMs int
+	DBPath            string
 	ArchiveDir     string
 }
 
@@ -29,13 +34,18 @@ func Load() (Config, error) {
 		BinanceBaseURL: envOrDefault("BINANCE_BASE_URL", "https://api.binance.com"),
 		GateBaseURL:    envOrDefault("GATE_BASE_URL", "https://api.gateio.ws"),
 		OKXBaseURL:     envOrDefault("OKX_BASE_URL", "https://www.okx.com"),
+		KCEXBaseURL:    envOrDefault("KCEX_BASE_URL", "https://www.kcex.com"),
 		ServerAddr:     envOrDefault("SERVER_ADDR", ":8080"),
 		SpotSymbol:     envOrDefault("SPOT_SYMBOL", "GOLD(PAXG)USDT"),
 		BinanceSymbol:  envOrDefault("BINANCE_SYMBOL", "PAXGUSDT"),
 		GateSymbol:     envOrDefault("GATE_SYMBOL", "PAXG_USDT"),
 		OKXSymbol:      envOrDefault("OKX_SYMBOL", "PAXG-USDT"),
-		HTTPProxy:      resolveHTTPProxy(),
-		PollIntervalMs: envIntOrDefault("POLL_INTERVAL_MS", 0),
+		KCEXSymbol:     envOrDefault("KCEX_SYMBOL", "PAXG_USDT"),
+		MT5BridgeURL:   envOrDefault("MT5_BRIDGE_URL", envOrDefault("EXNESS_BRIDGE_URL", "http://127.0.0.1:8090")),
+		MT5Symbol:      envOrDefault("MT5_SYMBOL", envOrDefault("EXNESS_SYMBOL", "XAUUSDm")),
+		HTTPProxy:          resolveHTTPProxy(),
+		PollIntervalMs:     envIntOrDefault("POLL_INTERVAL_MS", 0),
+		KCEXPollIntervalMs: envIntOrDefault("KCEX_POLL_INTERVAL_MS", 1000),
 		DBPath:         envOrDefault("DB_PATH", "./prices.db"),
 		ArchiveDir:     envOrDefault("ARCHIVE_DIR", "./archive"),
 	}

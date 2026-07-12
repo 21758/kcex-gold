@@ -1,5 +1,9 @@
 .env
 bin/
+.run/
+.venv/
+__pycache__/
+*.pyc
 prices.db
 prices.db-*
 archive/

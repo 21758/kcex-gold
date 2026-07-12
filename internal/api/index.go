@@ -5,7 +5,7 @@ const indexHTML = `<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PAXG · MT5 黄金价格</title>
+  <title>KCEX · MT5 黄金价格</title>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -35,10 +35,6 @@ const indexHTML = `<!DOCTYPE html>
       text-align: center;
       border-top: 4px solid var(--accent);
     }
-    .card.mexc { --accent: #38bdf8; }
-    .card.binance { --accent: #f0b90b; }
-    .card.gate { --accent: #17e6a0; }
-    .card.okx { --accent: #ffffff; }
     .card.kcex { --accent: #c084fc; }
     .card.mt5 { --accent: #f97316; }
     .exchange { color: #94a3b8; font-size: 14px; margin-bottom: 6px; }
@@ -89,10 +85,6 @@ const indexHTML = `<!DOCTYPE html>
       border-color: var(--accent, #38bdf8);
       background: rgba(56, 189, 248, 0.08);
     }
-    .ex-checks label.ex-mexc { --accent: #38bdf8; }
-    .ex-checks label.ex-binance { --accent: #f0b90b; }
-    .ex-checks label.ex-gate { --accent: #17e6a0; }
-    .ex-checks label.ex-okx { --accent: #e2e8f0; }
     .ex-checks label.ex-kcex { --accent: #c084fc; }
     .ex-checks label.ex-mt5 { --accent: #f97316; }
     .ex-checks input { accent-color: var(--accent, #38bdf8); cursor: pointer; }
@@ -145,41 +137,9 @@ const indexHTML = `<!DOCTYPE html>
   </style>
 </head>
 <body>
-  <h1>PAXG 现货 · MT5 现货黄金</h1>
-  <div class="subtitle">MEXC · Binance · Gate.io · OKX · KCEX · MT5 XAU/USD · 页面每 1 秒更新</div>
+  <h1>KCEX 现货 · MT5 现货黄金</h1>
+  <div class="subtitle">KCEX PAXG · MT5 XAU/USD · 页面每 1 秒更新</div>
   <div class="grid">
-    <div class="card mexc">
-      <div class="exchange">Exchange</div>
-      <div class="name">MEXC</div>
-      <div class="symbol" id="symbol-mexc">GOLD(PAXG)USDT</div>
-      <div class="price" id="price-mexc">--</div>
-      <div class="unit">USDT</div>
-      <div class="meta" id="meta-mexc">加载中...</div>
-    </div>
-    <div class="card binance">
-      <div class="exchange">Exchange</div>
-      <div class="name">Binance</div>
-      <div class="symbol" id="symbol-binance">PAXGUSDT</div>
-      <div class="price" id="price-binance">--</div>
-      <div class="unit">USDT</div>
-      <div class="meta" id="meta-binance">加载中...</div>
-    </div>
-    <div class="card gate">
-      <div class="exchange">Exchange</div>
-      <div class="name">Gate.io</div>
-      <div class="symbol" id="symbol-gate">PAXG_USDT</div>
-      <div class="price" id="price-gate">--</div>
-      <div class="unit">USDT</div>
-      <div class="meta" id="meta-gate">加载中...</div>
-    </div>
-    <div class="card okx">
-      <div class="exchange">Exchange</div>
-      <div class="name">OKX</div>
-      <div class="symbol" id="symbol-okx">PAXG-USDT</div>
-      <div class="price" id="price-okx">--</div>
-      <div class="unit">USDT</div>
-      <div class="meta" id="meta-okx">加载中...</div>
-    </div>
     <div class="card kcex">
       <div class="exchange">Exchange</div>
       <div class="name">KCEX</div>
@@ -222,10 +182,6 @@ const indexHTML = `<!DOCTYPE html>
         </select>
       </label>
       <div class="ex-checks">
-        <label class="ex-mexc"><input type="checkbox" class="ex-toggle" value="mexc" checked> MEXC</label>
-        <label class="ex-binance"><input type="checkbox" class="ex-toggle" value="binance" checked> Binance</label>
-        <label class="ex-gate"><input type="checkbox" class="ex-toggle" value="gate" checked> Gate.io</label>
-        <label class="ex-okx"><input type="checkbox" class="ex-toggle" value="okx" checked> OKX</label>
         <label class="ex-kcex"><input type="checkbox" class="ex-toggle" value="kcex" checked> KCEX</label>
         <label class="ex-mt5"><input type="checkbox" class="ex-toggle" value="mt5" checked> MT5</label>
       </div>
@@ -242,7 +198,7 @@ const indexHTML = `<!DOCTYPE html>
   </div>
 
   <script>
-    const COLORS = { mexc: '#38bdf8', binance: '#f0b90b', gate: '#17e6a0', okx: '#e2e8f0', kcex: '#c084fc', mt5: '#f97316' };
+    const COLORS = { kcex: '#c084fc', mt5: '#f97316' };
 
     function fmtTime(v) {
       if (!v) return '--';

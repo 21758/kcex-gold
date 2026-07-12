@@ -19,19 +19,11 @@ type AllQuotes struct {
 }
 
 type Symbols struct {
-	MEXC    string
-	Binance string
-	Gate    string
-	OKX     string
-	KCEX    string
+	KCEX string
 }
 
 type URLs struct {
-	MEXC    string
-	Binance string
-	Gate    string
-	OKX     string
-	KCEX    string
+	KCEX string
 }
 
 type fetcher struct {

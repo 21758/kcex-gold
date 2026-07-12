@@ -28,12 +28,8 @@ type HistoryResult struct {
 }
 
 var exchangeNames = map[string]string{
-	"mexc":    "MEXC",
-	"binance": "Binance",
-	"gate":    "Gate.io",
-	"okx":     "OKX",
-	"kcex":    "KCEX",
-	"mt5":     "MT5",
+	"kcex": "KCEX",
+	"mt5":  "MT5",
 }
 
 func ParseInterval(s string) (bucketMs int64, isAll bool, err error) {
@@ -79,7 +75,7 @@ func (s *Store) QueryHistory(ctx context.Context, interval string, exchanges []s
 		return HistoryResult{}, err
 	}
 	if len(exchanges) == 0 {
-		exchanges = []string{"mexc", "binance", "gate", "okx", "kcex", "mt5"}
+		exchanges = []string{"kcex", "mt5"}
 	}
 
 	now := time.Now().UTC()

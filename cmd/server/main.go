@@ -29,17 +29,9 @@ func main() {
 	minInterval := time.Duration(cfg.PollIntervalMs) * time.Millisecond
 	kcexMinInterval := time.Duration(cfg.KCEXPollIntervalMs) * time.Millisecond
 	svc := market.NewService(cfg.HTTPProxy, market.URLs{
-		MEXC:    cfg.BaseURL,
-		Binance: cfg.BinanceBaseURL,
-		Gate:    cfg.GateBaseURL,
-		OKX:     cfg.OKXBaseURL,
-		KCEX:    cfg.KCEXBaseURL,
+		KCEX: cfg.KCEXBaseURL,
 	}, market.Symbols{
-		MEXC:    cfg.SpotSymbol,
-		Binance: cfg.BinanceSymbol,
-		Gate:    cfg.GateSymbol,
-		OKX:     cfg.OKXSymbol,
-		KCEX:    cfg.KCEXSymbol,
+		KCEX: cfg.KCEXSymbol,
 	}, minInterval, kcexMinInterval, cfg.MT5BridgeURL, cfg.MT5Symbol, st)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -50,7 +42,7 @@ func main() {
 	server := api.NewServer(handler)
 
 	log.Printf("server listening on %s", cfg.ServerAddr)
-	log.Printf("symbols: mexc=%s binance=%s gate=%s okx=%s kcex=%s", cfg.SpotSymbol, cfg.BinanceSymbol, cfg.GateSymbol, cfg.OKXSymbol, cfg.KCEXSymbol)
+	log.Printf("symbols: kcex=%s mt5=%s", cfg.KCEXSymbol, cfg.MT5Symbol)
 	if minInterval == 0 {
 		log.Printf("poll mode: continuous (max speed, per-exchange parallel loops)")
 	} else {

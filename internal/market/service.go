@@ -28,9 +28,9 @@ type Service struct {
 }
 
 func NewService(httpProxy string, urls URLs, symbols Symbols, minInterval, kcexMinInterval time.Duration, mt5BridgeURL, mt5Symbol string, recorder TickSink) *Service {
-	quoteCount := 5
+	quoteCount := 1
 	if strings.TrimSpace(mt5BridgeURL) != "" {
-		quoteCount = 6
+		quoteCount = 2
 	}
 	quotes := make([]Quote, quoteCount)
 	return &Service{
@@ -66,11 +66,7 @@ func (s *Service) GetAllQuotes(_ context.Context) AllQuotes {
 
 func (s *Service) fetchers() []fetcher {
 	out := []fetcher{
-		{0, "mexc", s.fetchMEXC, 0},
-		{1, "binance", s.fetchBinance, 0},
-		{2, "gate", s.fetchGate, 0},
-		{3, "okx", s.fetchOKX, 0},
-		{4, "kcex", s.fetchKCEX, s.kcexMinInterval},
+		{0, "kcex", s.fetchKCEX, s.kcexMinInterval},
 	}
 	if s.mt5Client != nil && s.mt5Client.Enabled() && s.mt5Symbol != "" {
 		out = append(out, fetcher{len(out), "mt5", s.fetchMT5, 0})
@@ -156,122 +152,6 @@ func containsAny(s string, parts ...string) bool {
 	return false
 }
 
-func (s *Service) fetchMEXC() Quote {
-	q := Quote{Exchange: "mexc", Name: "MEXC", Symbol: s.symbols.MEXC}
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-
-	params := url.Values{"symbol": {s.symbols.MEXC}}
-	raw, err := s.client.GetJSON(ctx, s.urls.MEXC, "/api/v3/ticker/price", params)
-	if err != nil {
-		q.Error = err.Error()
-		return q
-	}
-	var data struct {
-		Symbol string `json:"symbol"`
-		Price  string `json:"price"`
-	}
-	if err := json.Unmarshal(raw, &data); err != nil {
-		q.Error = fmt.Sprintf("decode mexc price: %v", err)
-		return q
-	}
-	if data.Price == "" {
-		q.Error = "mexc price empty"
-		return q
-	}
-	q.Price = data.Price
-	return q
-}
-
-func (s *Service) fetchBinance() Quote {
-	q := Quote{Exchange: "binance", Name: "Binance", Symbol: s.symbols.Binance}
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-
-	params := url.Values{"symbol": {s.symbols.Binance}}
-	raw, err := s.client.GetJSON(ctx, s.urls.Binance, "/api/v3/ticker/price", params)
-	if err != nil {
-		q.Error = err.Error()
-		return q
-	}
-	var data struct {
-		Symbol string `json:"symbol"`
-		Price  string `json:"price"`
-	}
-	if err := json.Unmarshal(raw, &data); err != nil {
-		q.Error = fmt.Sprintf("decode binance price: %v", err)
-		return q
-	}
-	if data.Price == "" {
-		q.Error = "binance price empty"
-		return q
-	}
-	q.Price = trimPrice(data.Price)
-	return q
-}
-
-func (s *Service) fetchGate() Quote {
-	q := Quote{Exchange: "gate", Name: "Gate.io", Symbol: s.symbols.Gate}
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-
-	params := url.Values{"currency_pair": {s.symbols.Gate}}
-	raw, err := s.client.GetJSON(ctx, s.urls.Gate, "/api/v4/spot/tickers", params)
-	if err != nil {
-		q.Error = err.Error()
-		return q
-	}
-	var data []struct {
-		CurrencyPair string `json:"currency_pair"`
-		Last         string `json:"last"`
-	}
-	if err := json.Unmarshal(raw, &data); err != nil {
-		q.Error = fmt.Sprintf("decode gate price: %v", err)
-		return q
-	}
-	if len(data) == 0 || data[0].Last == "" {
-		q.Error = "gate price empty"
-		return q
-	}
-	q.Price = data[0].Last
-	return q
-}
-
-func (s *Service) fetchOKX() Quote {
-	q := Quote{Exchange: "okx", Name: "OKX", Symbol: s.symbols.OKX}
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-
-	params := url.Values{"instId": {s.symbols.OKX}}
-	raw, err := s.client.GetJSON(ctx, s.urls.OKX, "/api/v5/market/ticker", params)
-	if err != nil {
-		q.Error = err.Error()
-		return q
-	}
-	var envelope struct {
-		Code string `json:"code"`
-		Msg  string `json:"msg"`
-		Data []struct {
-			InstID string `json:"instId"`
-			Last   string `json:"last"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(raw, &envelope); err != nil {
-		q.Error = fmt.Sprintf("decode okx price: %v", err)
-		return q
-	}
-	if envelope.Code != "0" {
-		q.Error = fmt.Sprintf("okx error: %s %s", envelope.Code, envelope.Msg)
-		return q
-	}
-	if len(envelope.Data) == 0 || envelope.Data[0].Last == "" {
-		q.Error = "okx price empty"
-		return q
-	}
-	q.Price = envelope.Data[0].Last
-	return q
-}
-
 func (s *Service) fetchKCEX() Quote {
 	q := Quote{Exchange: "kcex", Name: "KCEX", Symbol: s.symbols.KCEX}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
@@ -347,14 +227,4 @@ func (s *Service) fetchMT5() Quote {
 	q.Symbol = s.mt5Symbol
 	q.Price = fmt.Sprintf("%.2f", tick.MidPrice())
 	return q
-}
-
-func trimPrice(p string) string {
-	for len(p) > 1 && p[len(p)-1] == '0' && p[len(p)-2] != '.' {
-		p = p[:len(p)-1]
-	}
-	if len(p) > 0 && p[len(p)-1] == '.' {
-		p = p[:len(p)-1]
-	}
-	return p
 }
